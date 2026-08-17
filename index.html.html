@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>잔고 예측 대시보드 MVP</title>
+  <style>
+    :root {
+      --bg: #F7F8FA;
+      --primary: #2563EB;
+      --positive: #16A34A;
+      --negative: #DC2626;
+      --text: #111827;
+      --muted: #6B7280;
+      --card: #FFFFFF;
+      --border: #E5E7EB;
+      --shadow: 0 10px 30px rgba(17, 24, 39, 0.06);
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 24px 18px;
+      background: #0F172A;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .brand {
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.08);
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      margin: 0 0 6px;
+    }
+
+    .brand p {
+      margin: 0;
+      color: rgba(255,255,255,0.72);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .nav {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .nav button, .mobile-nav button {
+      border: none;
+      cursor: pointer;
+    }
+
+    .nav-btn {
+      width: 100%;
+      background: transparent;
+      color: rgba(255,255,255,0.78);
+      padding: 13px 14px;
+      border-radius: 14px;
+      text-align: left;
+      transition: 0.2s ease;
+      font-weight: 600;
+    }
+
+    .nav-btn.active, .nav-btn:hover {
+      background: rgba(37, 99, 235, 0.22);
+      color: white;
+    }
+
+    .sidebar-tip {
+      margin-top: auto;
+      padding: 16px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.06);
+      color: rgba(255,255,255,0.8);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .content {
+      padding: 28px;
+      overflow-x: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .topbar h2 {
+      margin: 0 0 6px;
+      font-size: 28px;
+    }
+
+    .topbar p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: white;
+      color: var(--text);
+      border-radius: 12px;
+      padding: 11px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(17,24,39,0.03);
+    }
+
+    .btn.primary {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .btn.danger {
+      color: var(--negative);
+      border-color: rgba(220,38,38,0.2);
+      background: #fff;
+    }
+
+    .page { display: none; }
+    .page.active { display: block; }
+
+    .hero {
+      background: linear-gradient(135deg, rgba(37,99,235,0.96), rgba(29,78,216,0.92));
+      color: white;
+      border-radius: 24px;
+      padding: 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .hero h3 { margin: 0 0 10px; font-size: 28px; }
+    .hero p { margin: 0; color: rgba(255,255,255,0.84); line-height: 1.7; }
+
+    .grid-4, .grid-3, .grid-2 {
+      display: grid;
+      gap: 16px;
+    }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .metric-label {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+
+    .metric-value {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .metric-sub {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .positive { color: var(--positive); }
+    .negative { color: var(--negative); }
+    .primary-text { color: var(--primary); }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .section-title h3, .section-title h4 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .section-title p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .banner {
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      line-height: 1.6;
+      border: 1px solid transparent;
+      font-size: 14px;
+    }
+
+    .banner.info {
+      background: rgba(37, 99, 235, 0.08);
+      border-color: rgba(37,99,235,0.14);
+      color: #1D4ED8;
+    }
+
+    .banner.warn {
+      background: rgba(220,38,38,0.08);
+      border-color: rgba(220,38,38,0.16);
+      color: #991B1B;
+    }
+
+    .banner.ok {
+      background: rgba(22,163,74,0.08);
+      border-color: rgba(22,163,74,0.16);
+      color: #166534;
+    }
+
+    .chart {
+      width: 100%;
+      min-height: 280px;
+      background: linear-gradient(180deg, rgba(247,248,250,0.9), white);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 8px;
+    }
+
+    .chart.small { min-height: 240px; }
+
+    .split {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px dashed var(--border);
+      align-items: center;
+    }
+
+    .list-item:last-child { border-bottom: none; }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 8px;
+      flex: 0 0 auto;
+    }
+
+    .dot.primary { background: var(--primary); }
+    .dot.positive { background: var(--positive); }
+    .dot.negative { background: var(--negative); }
+    .dot.gray { background: #94A3B8; }
+
+    .insights {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .insight {
+      background: rgba(255,255,255,0.9);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      line-height: 1.6;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .form-grid.compact-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .form-grid.compact-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      background: white;
+      color: var(--text);
+    }
+
+    textarea { min-height: 44px; resize: vertical; }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td.num, th.num { text-align: right; }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: white;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      background: rgba(148,163,184,0.12);
+      color: #475569;
+    }
+
+    .badge.primary { background: rgba(37,99,235,0.1); color: #1D4ED8; }
+    .badge.positive { background: rgba(22,163,74,0.1); color: #15803D; }
+    .badge.negative { background: rgba(220,38,38,0.1); color: #B91C1C; }
+
+    .table-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 10px;
+      background: white;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .mini-btn.delete { color: var(--negative); }
+
+    .kv {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .kv:last-child { border-bottom: none; }
+
+    .muted { color: var(--muted); }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 24px 14px;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .mobile-nav {
+      display: none;
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 50;
+      background: rgba(15,23,42,0.95);
+      border-radius: 18px;
+      padding: 8px;
+      box-shadow: 0 15px 30px rgba(15,23,42,0.18);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mobile-nav button {
+      background: transparent;
+      color: rgba(255,255,255,0.75);
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .mobile-nav button.active {
+      background: rgba(37,99,235,0.25);
+      color: white;
+    }
+
+    @media (max-width: 1180px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .split, .grid-2 { grid-template-columns: 1fr; }
+      .form-grid, .form-grid.compact-4, .form-grid.compact-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .content { padding: 18px 16px 90px; }
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .grid-4, .grid-3, .form-grid, .form-grid.compact-4, .form-grid.compact-3 { grid-template-columns: 1fr; }
+      .mobile-nav { display: grid; }
+      .hero h3 { font-size: 23px; }
+      .metric-value { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>🔮 미래 잔고</h1>
+        <p>최근 14일 소비 패턴과 정기 수입·지출을 바탕으로 앞으로 30일의 잔고 흐름을 예측합니다.</p>
+      </div>
+      <nav class="nav" id="sidebarNav"></nav>
+      <div class="sidebar-tip">
+        <strong>핵심 원칙</strong><br />
+        예측은 확정이 아니라 추정입니다. 일회성 지출은 예측에서 제외하고, 정기 수입·지출은 실제 발생일을 계산해 반영합니다.
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <h2>안녕하세요 👋</h2>
+          <p>현재 재정 상태와 앞으로의 잔고 변화를 한눈에 확인해보세요.</p>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="runPredictionBtn">내 잔고 예측하기</button>
+          <button class="btn" id="seedDemoBtn">데모 데이터 복원</button>
+          <button class="btn danger" id="clearDemoBtn">Demo Data 삭제</button>
+        </div>
+      </div>
+
+      <section class="page active" id="page-dashboard">
+        <div class="hero">
+          <h3>내 돈의 미래를 미리 확인하세요.</h3>
+          <p>지금 잔고, 앞으로 30일 예상 소비, 예상 수입, 그리고 30일 후 예상 잔고를 실제 날짜 기준으로 계산합니다.</p>
+        </div>
+
+        <div id="dashboardAlerts"></div>
+
+        <div class="grid-4" id="metricCards"></div>
+
+        <div style="height:16px"></div>
+
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>향후 30일 잔고 변화 그래프</h3>
+              <p>초록 포인트는 수입, 빨간 포인트는 정기지출 이벤트입니다.</p>
+            </div>
+            <span class="badge primary" id="lowestBalanceBadge">최저 잔고 계산 중</span>
+          </div>
+          <div id="futureBalanceChart" class="chart"></div>
+        </div>
+
+        <div style="height:16px"></div>
+
+        <div class="split">
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>요일별 소비 패턴</h3>
+                <p>최근 분석 기간 기준 평균 일소비입니다.</p>
+              </div>
+            </div>
+            <div id="weekdayChart" class="chart small"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>예상 소비 카테고리</h3>
+                <p>최근 비일회성 카테고리 비중을 기반으로 추정했습니다.</p>
+              </div>
+            </div>
+            <div id="categoryChart" class="chart small"></div>
+          </div>
+        </div>
+
+        <div style="height:16px"></div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>최근 14일 소비 분석</h3>
+                <p>실제 입력 데이터 기준 핵심 요약입니다.</p>
+              </div>
+            </div>
+            <div id="analysisSummary"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>소비 패턴 인사이트</h3>
+                <p>데이터로 계산 가능한 내용만 자동 생성합니다.</p>
+              </div>
+            </div>
+            <div id="insightsList" class="insights"></div>
+          </div>
+        </div>
+
+        <div class="footer-note">
+          본 예측은 최근 14일의 소비 데이터를 기반으로 계산된 추정값이며 실제 미래 소비를 보장하지 않습니다.
+        </div>
+      </section>
+
+      <section class="page" id="page-expenses">
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>소비내역 입력</h3>
+              <p>일회성 소비는 예측에서 제외되지만 실제 지출 기록으로 유지됩니다.</p>
+            </div>
+          </div>
+          <form id="expenseForm">
+            <input type="hidden" name="id" />
+            <div class="form-grid">
+              <div class="field"><label>날짜</label><input type="date" name="date" required /></div>
+              <div class="field"><label>금액</label><input type="number" name="amount" min="0" step="1" required placeholder="예: 15000" /></div>
+              <div class="field"><label>카테고리</label><select name="category" id="expenseCategory"></select></div>
+              <div class="field"><label>소비 유형</label><select name="type"><option value="regular">일반 소비</option><option value="one-off">일회성 소비</option></select></div>
+              <div class="field"><label>메모</label><input type="text" name="memo" placeholder="예: 점심, 장보기" /></div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn primary">+ 소비 추가</button>
+              <button type="button" class="btn" id="resetExpenseFormBtn">입력 초기화</button>
+            </div>
+          </form>
+        </div>
+
+        <div style="height:16px"></div>
+
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>소비내역 테이블</h3>
+              <p>최신 데이터가 먼저 보이며 날짜·금액·카테고리 정렬을 지원합니다.</p>
+            </div>
+            <div class="field" style="min-width:180px; margin:0;">
+              <label>정렬</label>
+              <select id="expenseSort">
+                <option value="date-desc">최신 날짜순</option>
+                <option value="date-asc">오래된 날짜순</option>
+                <option value="amount-desc">금액 큰 순</option>
+                <option value="amount-asc">금액 작은 순</option>
+                <option value="category-asc">카테고리순</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>날짜</th>
+                  <th class="num">금액</th>
+                  <th>카테고리</th>
+                  <th>유형</th>
+                  <th>메모</th>
+                  <th>수정</th>
+                  <th>삭제</th>
+                </tr>
+              </thead>
+              <tbody id="expensesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-income">
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>정기수입 등록</h3>
+              <p>향후 30일 안에 발생하는 실제 지급일을 계산해 잔고에 반영합니다.</p>
+            </div>
+          </div>
+          <form id="incomeForm">
+            <input type="hidden" name="id" />
+            <div class="form-grid compact-4">
+              <div class="field"><label>수입명</label><input type="text" name="name" required placeholder="예: 월급" /></div>
+              <div class="field"><label>금액</label><input type="number" name="amount" min="0" step="1" required /></div>
+              <div class="field"><label>주기</label><select name="cycle" id="incomeCycle"><option value="monthly">매월</option><option value="weekly">매주</option><option value="yearly">매년</option></select></div>
+              <div class="field" id="incomePaymentField"></div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn primary">+ 정기수입 추가</button>
+              <button type="button" class="btn" id="resetIncomeFormBtn">입력 초기화</button>
+            </div>
+          </form>
+        </div>
+        <div style="height:16px"></div>
+        <div class="card">
+          <div class="section-title"><div><h3>등록된 정기수입</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>이름</th><th class="num">금액</th><th>주기</th><th>지급일</th><th>수정</th><th>삭제</th></tr></thead>
+              <tbody id="incomeTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-recurring-expenses">
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>정기지출 등록</h3>
+              <p>정기지출은 일반 소비 예측과 분리해 별도로 반영합니다.</p>
+            </div>
+          </div>
+          <form id="recurringExpenseForm">
+            <input type="hidden" name="id" />
+            <div class="form-grid">
+              <div class="field"><label>지출명</label><input type="text" name="name" required placeholder="예: Netflix" /></div>
+              <div class="field"><label>금액</label><input type="number" name="amount" min="0" step="1" required /></div>
+              <div class="field"><label>주기</label><select name="cycle" id="recurringCycle"><option value="monthly">매월</option><option value="weekly">매주</option><option value="yearly">매년</option></select></div>
+              <div class="field" id="recurringPaymentField"></div>
+              <div class="field"><label>카테고리</label><select name="category" id="recurringExpenseCategory"></select></div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn primary">+ 정기지출 추가</button>
+              <button type="button" class="btn" id="resetRecurringExpenseFormBtn">입력 초기화</button>
+            </div>
+          </form>
+        </div>
+        <div style="height:16px"></div>
+        <div class="card">
+          <div class="section-title"><div><h3>등록된 정기지출</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>이름</th><th class="num">금액</th><th>주기</th><th>결제일</th><th>카테고리</th><th>수정</th><th>삭제</th></tr></thead>
+              <tbody id="recurringExpensesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-prediction">
+        <div id="predictionAlerts"></div>
+        <div class="grid-4" id="predictionMetricCards"></div>
+        <div style="height:16px"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>향후 30일 소비 예측</h3>
+                <p>최근 14일 소비 데이터를 기반으로 예측했습니다.</p>
+              </div>
+            </div>
+            <div id="predictionDetails"></div>
+          </div>
+          <div class="card">
+            <div class="section-title">
+              <div>
+                <h3>예측 정확도 평가 구조</h3>
+                <p>이전 예측과 실제 소비를 비교할 수 있도록 기록을 남깁니다.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>예측 시작일</th><th class="num">예측 소비</th><th class="num">실제 소비</th><th class="num">오차</th></tr></thead>
+                <tbody id="predictionHistoryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-future-balance">
+        <div class="card">
+          <div class="section-title">
+            <div>
+              <h3>날짜별 미래 잔고</h3>
+              <p>현재 잔고 + 정기수입 - 정기지출 - 예상 변동소비 로 계산합니다.</p>
+            </div>
+          </div>
+          <div id="futureBalanceChartLarge" class="chart"></div>
+        </div>
+        <div style="height:16px"></div>
+        <div class="card">
+          <div class="section-title"><div><h3>일자별 예측 테이블</h3></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>날짜</th>
+                  <th class="num">예상 변동소비</th>
+                  <th class="num">정기수입</th>
+                  <th class="num">정기지출</th>
+                  <th class="num">예상 잔고</th>
+                  <th>이벤트</th>
+                </tr>
+              </thead>
+              <tbody id="futureBalanceTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="page-settings">
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title"><div><h3>기본 설정</h3><p>현재 잔고와 잔고 경고 기준을 관리합니다.</p></div></div>
+            <form id="settingsForm">
+              <div class="form-grid compact-3">
+                <div class="field"><label>현재 잔고</label><input type="number" name="currentBalance" min="0" step="1" /></div>
+                <div class="field"><label>저잔고 경고 기준</label><input type="number" name="lowBalanceThreshold" min="0" step="1" /></div>
+                <div class="field"><label>예측 모델</label><input type="text" value="요일별 평균 소비 모델 (MVP)" disabled /></div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn primary">설정 저장</button>
+                <span class="muted">모든 금액은 원 단위 정수로 처리됩니다.</span>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="section-title"><div><h3>카테고리 관리</h3><p>기본 카테고리 외에 직접 추가할 수 있습니다.</p></div></div>
+            <form id="categoryForm">
+              <div class="form-grid compact-3">
+                <div class="field"><label>새 카테고리</label><input type="text" name="categoryName" placeholder="예: 반려동물" /></div>
+                <div class="field"><label>설명</label><input type="text" value="사용자 정의 카테고리" disabled /></div>
+                <div class="field"><label>추가</label><button type="submit" class="btn primary">+ 카테고리 추가</button></div>
+              </div>
+            </form>
+            <div id="categoryList" class="list"></div>
+          </div>
+        </div>
+        <div style="height:16px"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="section-title"><div><h3>데이터 도구</h3><p>데모 데이터 또는 전체 데이터를 초기화할 수 있습니다.</p></div></div>
+            <div class="form-actions">
+              <button class="btn" id="settingsSeedDemoBtn">데모 데이터 복원</button>
+              <button class="btn danger" id="settingsClearAllBtn">전체 데이터 삭제</button>
+            </div>
+            <div class="footer-note">전체 데이터 삭제는 현재 잔고, 소비내역, 정기수입/지출, 카테고리, 예측 기록을 모두 비웁니다.</div>
+          </div>
+          <div class="card">
+            <div class="section-title"><div><h3>모델 확장 준비</h3><p>향후 예측 알고리즘을 바꾸기 쉽도록 구조를 분리했습니다.</p></div></div>
+            <div class="list">
+              <div class="list-item"><span>현재 사용 중</span><span class="badge primary">요일별 평균</span></div>
+              <div class="list-item"><span>향후 확장 후보</span><span class="badge">단순 평균 · 이동평균 · 회귀 · 시계열</span></div>
+              <div class="list-item"><span>이상치 처리</span><span class="badge">일회성 제외 + 이상치 후보 탐지</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <nav class="mobile-nav" id="mobileNav"></nav>
+
+  <script>
+    const STORAGE_KEY = 'genspark-balance-predictor-v1';
+    const DEFAULT_CATEGORIES = ['식비', '카페', '교통', '쇼핑', '생활', '여가', '건강', '교육', '기타'];
+    const PAGE_ITEMS = [
+      { key: 'dashboard', label: '🏠 대시보드' },
+      { key: 'expenses', label: '💳 소비내역' },
+      { key: 'income', label: '💰 정기수입' },
+      { key: 'recurring-expenses', label: '📅 정기지출' },
+      { key: 'prediction', label: '📈 소비예측' },
+      { key: 'future-balance', label: '🔮 미래잔고' },
+      { key: 'settings', label: '⚙️ 설정' },
+    ];
+
+    const state = loadState();
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          return withDefaults(parsed);
+        } catch (e) {}
+      }
+      return withDefaults(makeDemoState());
+    }
+
+    function withDefaults(data) {
+      return {
+        currentBalance: Number.isInteger(data.currentBalance) ? data.currentBalance : 1500000,
+        lowBalanceThreshold: Number.isInteger(data.lowBalanceThreshold) ? data.lowBalanceThreshold : 300000,
+        expenses: Array.isArray(data.expenses) ? data.expenses : [],
+        recurringIncomes: Array.isArray(data.recurringIncomes) ? data.recurringIncomes : [],
+        recurringExpenses: Array.isArray(data.recurringExpenses) ? data.recurringExpenses : [],
+        customCategories: Array.isArray(data.customCategories) ? data.customCategories : [],
+        predictionHistory: Array.isArray(data.predictionHistory) ? data.predictionHistory : [],
+      };
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function parseLocalDate(str) {
+      if (!str) return null;
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatShortDate(date) {
+      return `${date.getMonth() + 1}/${date.getDate()}`;
+    }
+
+    function addDays(date, days) {
+      const next = new Date(date);
+      next.setDate(next.getDate() + days);
+      return next;
+    }
+
+    function startOfDay(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    function endOfMonth(year, monthIndex) {
+      return new Date(year, monthIndex + 1, 0).getDate();
+    }
+
+    function formatCurrency(value) {
+      const abs = Math.abs(Math.round(value || 0));
+      const text = `₩${abs.toLocaleString('ko-KR')}`;
+      return value < 0 ? `-${text}` : text;
+    }
+
+    function formatPercent(value) {
+      if (!isFinite(value)) return '-';
+      return `${value > 0 ? '+' : ''}${value.toFixed(1)}%`;
+    }
+
+    function weekdayLabel(index) {
+      return ['일', '월', '화', '수', '목', '금', '토'][index];
+    }
+
+    function cycleLabel(cycle) {
+      return ({ monthly: '매월', weekly: '매주', yearly: '매년' })[cycle] || cycle;
+    }
+
+    function paymentLabel(item) {
+      if (item.cycle === 'monthly') return `${item.paymentDay}일`;
+      if (item.cycle === 'weekly') return `${weekdayLabel(Number(item.paymentDay))}요일`;
+      if (item.cycle === 'yearly') return item.paymentDay;
+      return item.paymentDay;
+    }
+
+    function allCategories() {
+      return [...DEFAULT_CATEGORIES, ...state.customCategories.filter(c => !DEFAULT_CATEGORIES.includes(c))];
+    }
+
+    function getRecentWindowDates(days = 14) {
+      const today = startOfDay(new Date());
+      return Array.from({ length: days }, (_, i) => addDays(today, -(days - 1 - i)));
+    }
+
+    function getFutureDates(days = 30) {
+      const today = startOfDay(new Date());
+      return Array.from({ length: days }, (_, i) => addDays(today, i));
+    }
+
+    function expensesInDateRange(startDate, endDate) {
+      const start = startOfDay(startDate).getTime();
+      const end = startOfDay(endDate).getTime();
+      return state.expenses.filter(exp => {
+        const t = startOfDay(parseLocalDate(exp.date)).getTime();
+        return t >= start && t <= end;
+      });
+    }
+
+    function calculateDailyAverages() {
+      const analysis = buildAnalysisCore();
+      const total = analysis.recentActualTotal;
+      const dayCount = analysis.windowDates.length || 1;
+      return Math.round(total / dayCount);
+    }
+
+    function buildAnalysisCore() {
+      const windowDates = getRecentWindowDates(14);
+      const start = windowDates[0];
+      const end = windowDates[windowDates.length - 1];
+      const recentExpenses = expensesInDateRange(start, end);
+      const uniqueRecordedDays = new Set(recentExpenses.map(x => x.date)).size;
+      const recentActualTotal = recentExpenses.reduce((sum, x) => sum + Number(x.amount || 0), 0);
+      const recentRegularExpenses = recentExpenses.filter(x => x.type !== 'one-off');
+      const dailyMapActual = {};
+      const dailyMapRegular = {};
+
+      windowDates.forEach(date => {
+        const key = formatDate(date);
+        dailyMapActual[key] = 0;
+        dailyMapRegular[key] = 0;
+      });
+
+      recentExpenses.forEach(item => {
+        if (dailyMapActual[item.date] !== undefined) dailyMapActual[item.date] += item.amount;
+        if (item.type !== 'one-off' && dailyMapRegular[item.date] !== undefined) dailyMapRegular[item.date] += item.amount;
+      });
+
+      return {
+        windowDates,
+        recentExpenses,
+        recentRegularExpenses,
+        uniqueRecordedDays,
+        recentActualTotal,
+        dailyMapActual,
+        dailyMapRegular,
+      };
+    }
+
+    function calculateDayOfWeekPattern() {
+      const core = buildAnalysisCore();
+      const buckets = Array.from({ length: 7 }, () => ({ total: 0, count: 0 }));
+      core.windowDates.forEach(date => {
+        const total = core.dailyMapRegular[formatDate(date)] || 0;
+        buckets[date.getDay()].total += total;
+        buckets[date.getDay()].count += 1;
+      });
+      return buckets.map((bucket, index) => ({
+        day: index,
+        label: weekdayLabel(index),
+        average: bucket.count ? Math.round(bucket.total / bucket.count) : 0,
+        count: bucket.count,
+      }));
+    }
+
+    function detectOutliers() {
+      const values = buildAnalysisCore().recentRegularExpenses.map(x => x.amount).sort((a, b) => a - b);
+      if (values.length < 4) return [];
+      const q1 = percentile(values, 0.25);
+      const q3 = percentile(values, 0.75);
+      const iqr = q3 - q1;
+      const high = q3 + iqr * 1.5;
+      return buildAnalysisCore().recentRegularExpenses.filter(x => x.amount > high);
+    }
+
+    function percentile(sorted, p) {
+      const idx = (sorted.length - 1) * p;
+      const lo = Math.floor(idx);
+      const hi = Math.ceil(idx);
+      if (lo === hi) return sorted[lo];
+      return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+    }
+
+    function calculatePredictedExpenses() {
+      const weekdayPattern = calculateDayOfWeekPattern();
+      const futureDates = getFutureDates(30);
+      const overallAverage = Math.round(weekdayPattern.reduce((sum, x) => sum + x.average, 0) / 7) || 0;
+      const daily = futureDates.map(date => {
+        const match = weekdayPattern.find(x => x.day === date.getDay());
+        const amount = (match && Number.isFinite(match.average)) ? match.average : overallAverage;
+        return {
+          date: formatDate(date),
+          amount,
+          weekday: date.getDay(),
+          label: weekdayLabel(date.getDay()),
+        };
+      });
+      return {
+        daily,
+        total: daily.reduce((sum, x) => sum + x.amount, 0),
+        weekdayPattern,
+      };
+    }
+
+    function occursOnDate(item, date) {
+      if (item.cycle === 'monthly') {
+        const wanted = Math.min(Number(item.paymentDay), endOfMonth(date.getFullYear(), date.getMonth()));
+        return date.getDate() === wanted;
+      }
+      if (item.cycle === 'weekly') {
+        return date.getDay() === Number(item.paymentDay);
+      }
+      if (item.cycle === 'yearly') {
+        const [m, d] = item.paymentDay.split('-').map(Number);
+        if (!m || !d) return false;
+        const wanted = Math.min(d, endOfMonth(date.getFullYear(), m - 1));
+        return date.getMonth() + 1 === m && date.getDate() === wanted;
+      }
+      return false;
+    }
+
+    function calculateRecurringIncome() {
+      const dates = getFutureDates(30);
+      const dailyMap = {};
+      dates.forEach(d => dailyMap[formatDate(d)] = []);
+      state.recurringIncomes.forEach(item => {
+        dates.forEach(date => {
+          if (occursOnDate(item, date)) {
+            dailyMap[formatDate(date)].push({ name: item.name, amount: item.amount, type: 'income' });
+          }
+        });
+      });
+      return dailyMap;
+    }
+
+    function calculateRecurringExpenses() {
+      const dates = getFutureDates(30);
+      const dailyMap = {};
+      dates.forEach(d => dailyMap[formatDate(d)] = []);
+      state.recurringExpenses.forEach(item => {
+        dates.forEach(date => {
+          if (occursOnDate(item, date)) {
+            dailyMap[formatDate(date)].push({ name: item.name, amount: item.amount, type: 'expense', category: item.category });
+          }
+        });
+      });
+      return dailyMap;
+    }
+
+    function calculateFutureBalance() {
+      const predicted = calculatePredictedExpenses();
+      const incomeMap = calculateRecurringIncome();
+      const recurringExpenseMap = calculateRecurringExpenses();
+      let running = state.currentBalance;
+      const series = predicted.daily.map(day => {
+        const incomes = incomeMap[day.date] || [];
+        const recurringExpenses = recurringExpenseMap[day.date] || [];
+        const incomeTotal = incomes.reduce((sum, x) => sum + x.amount, 0);
+        const recurringExpenseTotal = recurringExpenses.reduce((sum, x) => sum + x.amount, 0);
+        running += incomeTotal;
+        running -= recurringExpenseTotal;
+        running -= day.amount;
+        return {
+          date: day.date,
+          predictedSpend: day.amount,
+          recurringIncome: incomeTotal,
+          recurringExpense: recurringExpenseTotal,
+          balance: running,
+          incomeEvents: incomes,
+          expenseEvents: recurringExpenses,
+        };
+      });
+
+      return {
+        series,
+        predicted,
+        totalIncome: series.reduce((sum, x) => sum + x.recurringIncome, 0),
+        totalRecurringExpense: series.reduce((sum, x) => sum + x.recurringExpense, 0),
+      };
+    }
+
+    function buildPredictedCategoryBreakdown(predictedTotal) {
+      const recentRegular = buildAnalysisCore().recentRegularExpenses;
+      const byCategory = {};
+      recentRegular.forEach(item => {
+        byCategory[item.category] = (byCategory[item.category] || 0) + item.amount;
+      });
+      const total = Object.values(byCategory).reduce((a, b) => a + b, 0);
+      const entries = Object.entries(byCategory).map(([category, amount]) => ({
+        category,
+        recentAmount: amount,
+        ratio: total ? amount / total : 0,
+        predictedAmount: total ? Math.round(predictedTotal * (amount / total)) : 0,
+      }));
+      return entries.sort((a, b) => b.predictedAmount - a.predictedAmount);
+    }
+
+    function generateInsights(summary) {
+      const messages = [];
+      const dailyWeek = summary.weekdayPattern;
+      const weekdayAvg = average(dailyWeek.filter(x => x.day >= 1 && x.day <= 5).map(x => x.average));
+      const weekendAvg = average(dailyWeek.filter(x => x.day === 0 || x.day === 6).map(x => x.average));
+      if (weekdayAvg > 0 && weekendAvg > 0) {
+        const diff = ((weekendAvg - weekdayAvg) / weekdayAvg) * 100;
+        const dir = diff >= 0 ? '높았습니다' : '낮았습니다';
+        messages.push(`최근 14일 동안 주말 평균 소비가 평일보다 약 ${Math.abs(diff).toFixed(1)}% ${dir}.`);
+      }
+      if (summary.topCategory) {
+        messages.push(`최근 소비에서 ${summary.topCategory.category} 비중이 가장 높았으며 총 ${formatCurrency(summary.topCategory.amount)}입니다.`);
+      }
+      const sortedDays = [...dailyWeek].sort((a, b) => b.average - a.average);
+      if (sortedDays[0] && sortedDays[1]) {
+        messages.push(`${sortedDays[0].label}요일과 ${sortedDays[1].label}요일에 소비가 상대적으로 높게 나타납니다.`);
+      }
+      messages.push(`현재 소비 패턴이 유지될 경우 다음 30일 예상 소비는 약 ${formatCurrency(summary.predicted.total)}입니다.`);
+      if (summary.outliers.length) {
+        messages.push(`일회성으로 지정되지 않았지만 큰 금액으로 보이는 지출 후보가 ${summary.outliers.length}건 있습니다. 필요하면 일회성으로 수정해 예측 왜곡을 줄일 수 있습니다.`);
+      }
+      return messages;
+    }
+
+    function average(arr) {
+      if (!arr.length) return 0;
+      return arr.reduce((a, b) => a + b, 0) / arr.length;
+    }
+
+    function summarizeDashboard() {
+      const core = buildAnalysisCore();
+      const predicted = calculatePredictedExpenses();
+      const future = calculateFutureBalance();
+      const weekdayPattern = predicted.weekdayPattern;
+      const categoryActual = {};
+      core.recentExpenses.forEach(item => {
+        categoryActual[item.category] = (categoryActual[item.category] || 0) + item.amount;
+      });
+      const topCategoryEntry = Object.entries(categoryActual).sort((a, b) => b[1] - a[1])[0];
+      const topCategory = topCategoryEntry ? { category: topCategoryEntry[0], amount: topCategoryEntry[1] } : null;
+      const topWeekday = [...weekdayPattern].sort((a, b) => b.average - a.average)[0] || null;
+      const minBalance = Math.min(...future.series.map(x => x.balance), state.currentBalance);
+      const predictedCategories = buildPredictedCategoryBreakdown(predicted.total);
+      return {
+        core,
+        predicted,
+        future,
+        weekdayPattern,
+        topCategory,
+        topWeekday,
+        minBalance,
+        predictedCategories,
+        outliers: detectOutliers(),
+      };
+    }
+
+    function buildPredictionHistoryTableRows() {
+      return state.predictionHistory.map(item => {
+        const now = startOfDay(new Date());
+        const finished = startOfDay(parseLocalDate(item.endDate)) < now;
+        if (!finished) return { ...item, actual: null, error: null };
+        const actual = expensesInDateRange(parseLocalDate(item.startDate), parseLocalDate(item.endDate))
+          .reduce((sum, x) => sum + x.amount, 0);
+        const error = item.predictedExpense ? ((actual - item.predictedExpense) / item.predictedExpense) * 100 : null;
+        return { ...item, actual, error };
+      }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+
+    function savePredictionSnapshot() {
+      const summary = summarizeDashboard();
+      const start = getFutureDates(30)[0];
+      const end = getFutureDates(30).slice(-1)[0];
+      state.predictionHistory.unshift({
+        id: uid('pred'),
+        createdAt: formatDate(new Date()),
+        startDate: formatDate(start),
+        endDate: formatDate(end),
+        predictedExpense: summary.predicted.total,
+        predictedEndBalance: summary.future.series.slice(-1)[0]?.balance ?? state.currentBalance,
+      });
+      state.predictionHistory = state.predictionHistory.slice(0, 20);
+      saveState();
+      renderApp();
+      alert('현재 기준 예측 스냅샷을 저장했습니다. 예측 페이지에서 추후 실제값과 비교할 수 있습니다.');
+    }
+
+    function renderNav() {
+      const sidebarNav = document.getElementById('sidebarNav');
+      const mobileNav = document.getElementById('mobileNav');
+      const active = document.querySelector('.page.active')?.id.replace('page-', '') || 'dashboard';
+
+      sidebarNav.innerHTML = PAGE_ITEMS.map(item => `<button class="nav-btn ${active === item.key ? 'active' : ''}" data-page="${item.key}">${item.label}</button>`).join('');
+      mobileNav.innerHTML = PAGE_ITEMS.slice(0, 4).map(item => `<button class="${active === item.key ? 'active' : ''}" data-page="${item.key}">${item.label.split(' ')[0]}<br />${item.label.split(' ')[1] || ''}</button>`).join('') +
+        `<button class="${active === 'prediction' ? 'active' : ''}" data-page="prediction">📈<br />예측</button>` +
+        `<button class="${active === 'future-balance' ? 'active' : ''}" data-page="future-balance">🔮<br />미래</button>` +
+        `<button class="${active === 'settings' ? 'active' : ''}" data-page="settings">⚙️<br />설정</button>`;
+
+      document.querySelectorAll('[data-page]').forEach(btn => {
+        btn.onclick = () => showPage(btn.dataset.page);
+      });
+    }
+
+    function showPage(pageKey) {
+      document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+      const el = document.getElementById(`page-${pageKey}`);
+      if (el) el.classList.add('active');
+      renderNav();
+    }
+
+    function renderCategorySelects() {
+      const options = allCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      document.getElementById('expenseCategory').innerHTML = options;
+      document.getElementById('recurringExpenseCategory').innerHTML = options;
+    }
+
+    function renderPaymentField(containerId, cycle, value, name = 'paymentDay') {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      if (cycle === 'monthly') {
+        container.innerHTML = `<label>지급/결제일</label><input type="number" name="${name}" min="1" max="31" value="${value || 25}" required placeholder="예: 25" />`;
+      } else if (cycle === 'weekly') {
+        container.innerHTML = `<label>지급/결제 요일</label><select name="${name}">${[0,1,2,3,4,5,6].map(d => `<option value="${d}" ${String(value) === String(d) ? 'selected' : ''}>${weekdayLabel(d)}요일</option>`).join('')}</select>`;
+      } else {
+        const safe = value && /^\d{2}-\d{2}$/.test(value) ? `2026-${value}` : '';
+        container.innerHTML = `<label>지급/결제일</label><input type="date" data-yearly-input="true" value="${safe}" required />`;
+      }
+    }
+
+    function normalizePaymentDay(form, cycle) {
+      if (cycle === 'yearly') {
+        const val = form.querySelector('[data-yearly-input="true"]').value;
+        if (!val) return '';
+        return val.slice(5);
+      }
+      return form.paymentDay.value;
+    }
+
+    function renderDashboard() {
+      const summary = summarizeDashboard();
+      const predictedEndBalance = summary.future.series.slice(-1)[0]?.balance ?? state.currentBalance;
+      const cards = [
+        { label: '현재 잔고', value: formatCurrency(state.currentBalance), sub: '현재 입력된 기준 잔고' },
+        { label: '향후 30일 예상 소비', value: formatCurrency(summary.predicted.total), sub: '요일별 평균 소비 모델 기준' },
+        { label: '향후 30일 예상 수입', value: formatCurrency(summary.future.totalIncome), sub: '정기수입 발생일 자동 반영', cls: 'positive' },
+        { label: '30일 후 예상 잔고', value: formatCurrency(predictedEndBalance), sub: '정기지출과 예상 변동소비를 모두 반영', cls: predictedEndBalance < 0 ? 'negative' : 'positive' },
+      ];
+      document.getElementById('metricCards').innerHTML = cards.map(card => `
+        <div class="card">
+          <div class="metric-label">${card.label}</div>
+          <div class="metric-value ${card.cls || ''}">${card.value}</div>
+          <div class="metric-sub">${card.sub}</div>
+        </div>
+      `).join('');
+
+      const alerts = [];
+      if (summary.core.uniqueRecordedDays < 14) {
+        alerts.push(`<div class="banner warn">현재 입력된 데이터가 ${summary.core.uniqueRecordedDays}일입니다. 소비 예측 정확도를 높이려면 최소 14일 이상의 소비 데이터를 입력하는 것을 권장합니다. 현재는 <strong>예측 신뢰도 낮음</strong> 상태입니다.</div>`);
+      } else {
+        alerts.push(`<div class="banner info">⚠️ 예측 안내: 현재 예측은 최근 14일간의 소비 패턴을 기반으로 계산됩니다. 실제 소비는 일정, 여행, 비정기 지출 등에 따라 달라질 수 있습니다.</div>`);
+      }
+      if (summary.minBalance < 0) {
+        alerts.push(`<div class="banner warn"><strong>⚠️ 잔고 부족 예상</strong><br />현재 입력된 소비 패턴이 유지될 경우 향후 30일 내 잔고가 부족할 가능성이 있습니다.</div>`);
+      } else if (summary.minBalance <= state.lowBalanceThreshold) {
+        alerts.push(`<div class="banner warn"><strong>주의</strong><br />최저 예상 잔고가 설정한 기준(${formatCurrency(state.lowBalanceThreshold)}) 이하로 내려갈 수 있습니다.</div>`);
+      } else {
+        alerts.push(`<div class="banner ok">최저 예상 잔고는 ${formatCurrency(summary.minBalance)}로 계산되었습니다. 현재 기준에서는 잔고 흐름이 비교적 안정적입니다.</div>`);
+      }
+      document.getElementById('dashboardAlerts').innerHTML = alerts.join('');
+      document.getElementById('lowestBalanceBadge').textContent = `최저 예상 잔고 ${formatCurrency(summary.minBalance)}`;
+
+      drawLineChart('futureBalanceChart', summary.future.series, { height: 300 });
+      drawBarChart('weekdayChart', summary.weekdayPattern.map(x => ({ label: x.label, value: x.average })), { color: 'var(--primary)' });
+      drawDonutChart('categoryChart', summary.predictedCategories.slice(0, 5).map(x => ({ label: x.category, value: x.predictedAmount })));
+
+      document.getElementById('analysisSummary').innerHTML = [
+        { key: '최근 14일 총 소비', value: formatCurrency(summary.core.recentActualTotal) },
+        { key: '일평균 소비', value: formatCurrency(calculateDailyAverages()) },
+        { key: '가장 많이 소비한 카테고리', value: summary.topCategory ? `${summary.topCategory.category} · ${formatCurrency(summary.topCategory.amount)}` : '-' },
+        { key: '가장 소비가 많은 요일', value: summary.topWeekday ? `${summary.topWeekday.label}요일 · ${formatCurrency(summary.topWeekday.average)}` : '-' },
+        { key: '이상치 후보', value: `${summary.outliers.length}건` },
+      ].map(row => `<div class="kv"><span class="muted">${row.key}</span><strong>${row.value}</strong></div>`).join('');
+
+      document.getElementById('insightsList').innerHTML = generateInsights(summary).map(text => `<div class="insight">${escapeHtml(text)}</div>`).join('');
+    }
+
+    function renderExpensesPage() {
+      const tbody = document.getElementById('expensesTableBody');
+      const sort = document.getElementById('expenseSort').value;
+      const items = [...state.expenses];
+      items.sort((a, b) => {
+        if (sort === 'date-desc') return b.date.localeCompare(a.date);
+        if (sort === 'date-asc') return a.date.localeCompare(b.date);
+        if (sort === 'amount-desc') return b.amount - a.amount;
+        if (sort === 'amount-asc') return a.amount - b.amount;
+        if (sort === 'category-asc') return a.category.localeCompare(b.category, 'ko');
+        return 0;
+      });
+      tbody.innerHTML = items.length ? items.map(item => `
+        <tr>
+          <td>${item.date}</td>
+          <td class="num">${formatCurrency(item.amount)}</td>
+          <td>${escapeHtml(item.category)}</td>
+          <td>${item.type === 'one-off' ? '<span class="badge negative">일회성</span>' : '<span class="badge primary">일반 소비</span>'}</td>
+          <td>${escapeHtml(item.memo || '-')}</td>
+          <td><button class="mini-btn" onclick="editExpense('${item.id}')">수정</button></td>
+          <td><button class="mini-btn delete" onclick="deleteExpense('${item.id}')">삭제</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" class="empty">아직 입력된 소비내역이 없습니다.</td></tr>`;
+    }
+
+    function renderIncomePage() {
+      const tbody = document.getElementById('incomeTableBody');
+      tbody.innerHTML = state.recurringIncomes.length ? state.recurringIncomes.map(item => `
+        <tr>
+          <td>${escapeHtml(item.name)}</td>
+          <td class="num">${formatCurrency(item.amount)}</td>
+          <td>${cycleLabel(item.cycle)}</td>
+          <td>${paymentLabel(item)}</td>
+          <td><button class="mini-btn" onclick="editIncome('${item.id}')">수정</button></td>
+          <td><button class="mini-btn delete" onclick="deleteIncome('${item.id}')">삭제</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="6" class="empty">등록된 정기수입이 없습니다.</td></tr>`;
+    }
+
+    function renderRecurringExpensesPage() {
+      const tbody = document.getElementById('recurringExpensesTableBody');
+      tbody.innerHTML = state.recurringExpenses.length ? state.recurringExpenses.map(item => `
+        <tr>
+          <td>${escapeHtml(item.name)}</td>
+          <td class="num">${formatCurrency(item.amount)}</td>
+          <td>${cycleLabel(item.cycle)}</td>
+          <td>${paymentLabel(item)}</td>
+          <td>${escapeHtml(item.category)}</td>
+          <td><button class="mini-btn" onclick="editRecurringExpense('${item.id}')">수정</button></td>
+          <td><button class="mini-btn delete" onclick="deleteRecurringExpense('${item.id}')">삭제</button></td>
+        </tr>
+      `).join('') : `<tr><td colspan="7" class="empty">등록된 정기지출이 없습니다.</td></tr>`;
+    }
+
+    function renderPredictionPage() {
+      const summary = summarizeDashboard();
+      const predictedEndBalance = summary.future.series.slice(-1)[0]?.balance ?? state.currentBalance;
+      const predictedDailyAvg = Math.round(summary.predicted.total / 30);
+      const topPredictedCategory = summary.predictedCategories[0];
+      document.getElementById('predictionMetricCards').innerHTML = [
+        { label: '향후 30일 소비 예측', value: formatCurrency(summary.predicted.total), sub: '예상 변동소비 총액' },
+        { label: '예상 일평균 소비', value: formatCurrency(predictedDailyAvg), sub: '향후 30일 기준' },
+        { label: '향후 30일 예상 수입', value: formatCurrency(summary.future.totalIncome), sub: '정기수입 발생일 기준', cls: 'positive' },
+        { label: '30일 후 예상 잔고', value: formatCurrency(predictedEndBalance), sub: '최종 추정 잔고', cls: predictedEndBalance < 0 ? 'negative' : 'positive' },
+      ].map(card => `<div class="card"><div class="metric-label">${card.label}</div><div class="metric-value ${card.cls || ''}">${card.value}</div><div class="metric-sub">${card.sub}</div></div>`).join('');
+
+      document.getElementById('predictionAlerts').innerHTML = `
+        <div class="banner info">⚠️ 예측 안내<br />현재 예측은 최근 14일간의 소비 패턴을 기반으로 계산됩니다. 실제 소비는 일정, 여행, 비정기 지출 등에 따라 달라질 수 있습니다.</div>
+      `;
+
+      document.getElementById('predictionDetails').innerHTML = [
+        { key: '최근 14일 실제 소비', value: formatCurrency(summary.core.recentActualTotal) },
+        { key: '예상 일평균 소비', value: formatCurrency(predictedDailyAvg) },
+        { key: '예상 월 소비', value: formatCurrency(summary.predicted.total) },
+        { key: '가장 많이 소비할 것으로 예상되는 요일', value: summary.topWeekday ? `${summary.topWeekday.label}요일` : '-' },
+        { key: '가장 많이 소비할 것으로 예상되는 카테고리', value: topPredictedCategory ? `${topPredictedCategory.category} · ${formatCurrency(topPredictedCategory.predictedAmount)}` : '-' },
+        { key: '예측에 사용된 데이터 기간', value: `${formatDate(getRecentWindowDates(14)[0])} ~ ${formatDate(getRecentWindowDates(14).slice(-1)[0])}` },
+        { key: '예상 범위', value: '현재 단계에서는 통계적 근거가 부족해 단일 예측값만 표시합니다.' },
+      ].map(row => `<div class="kv"><span class="muted">${row.key}</span><strong>${row.value}</strong></div>`).join('');
+
+      const rows = buildPredictionHistoryTableRows();
+      document.getElementById('predictionHistoryTableBody').innerHTML = rows.length ? rows.map(row => `
+        <tr>
+          <td>${row.startDate}</td>
+          <td class="num">${formatCurrency(row.predictedExpense)}</td>
+          <td class="num">${row.actual == null ? '진행 중' : formatCurrency(row.actual)}</td>
+          <td class="num">${row.error == null ? '-' : formatPercent(row.error)}</td>
+        </tr>
+      `).join('') : `<tr><td colspan="4" class="empty">저장된 예측 기록이 없습니다. 상단의 “내 잔고 예측하기” 버튼을 눌러 첫 기록을 남겨보세요.</td></tr>`;
+    }
+
+    function renderFutureBalancePage() {
+      const future = calculateFutureBalance();
+      drawLineChart('futureBalanceChartLarge', future.series, { height: 340 });
+      document.getElementById('futureBalanceTableBody').innerHTML = future.series.map(row => {
+        const events = [
+          ...row.incomeEvents.map(x => `+ ${x.name}`),
+          ...row.expenseEvents.map(x => `- ${x.name}`),
+        ];
+        return `
+          <tr>
+            <td>${row.date}</td>
+            <td class="num">${formatCurrency(row.predictedSpend)}</td>
+            <td class="num positive">${row.recurringIncome ? formatCurrency(row.recurringIncome) : '-'}</td>
+            <td class="num negative">${row.recurringExpense ? formatCurrency(row.recurringExpense) : '-'}</td>
+            <td class="num ${row.balance < 0 ? 'negative' : ''}">${formatCurrency(row.balance)}</td>
+            <td>${events.length ? escapeHtml(events.join(', ')) : '<span class="muted">일반 소비 반영</span>'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderSettings() {
+      const form = document.getElementById('settingsForm');
+      form.currentBalance.value = state.currentBalance;
+      form.lowBalanceThreshold.value = state.lowBalanceThreshold;
+      document.getElementById('categoryList').innerHTML = allCategories().map(cat => `
+        <div class="list-item">
+          <span>${escapeHtml(cat)} ${DEFAULT_CATEGORIES.includes(cat) ? '<span class="badge">기본</span>' : '<span class="badge primary">사용자</span>'}</span>
+          ${DEFAULT_CATEGORIES.includes(cat) ? '<span class="muted">삭제 불가</span>' : `<button class="mini-btn delete" onclick="deleteCategory('${escapeJs(cat)}')">삭제</button>`}
+        </div>
+      `).join('');
+    }
+
+    function drawBarChart(containerId, data, options = {}) {
+      const container = document.getElementById(containerId);
+      const width = container.clientWidth || 600;
+      const height = options.height || 240;
+      const max = Math.max(...data.map(d => d.value), 1);
+      const pad = { top: 20, right: 18, bottom: 42, left: 48 };
+      const innerW = width - pad.left - pad.right;
+      const innerH = height - pad.top - pad.bottom;
+      const barW = innerW / data.length * 0.66;
+      container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
+        <rect width="100%" height="100%" fill="white" />
+        ${data.map((d, i) => {
+          const x = pad.left + (innerW / data.length) * i + ((innerW / data.length) - barW) / 2;
+          const h = (d.value / max) * innerH;
+          const y = pad.top + innerH - h;
+          return `
+            <line x1="${x + barW / 2}" y1="${pad.top}" x2="${x + barW / 2}" y2="${pad.top + innerH}" stroke="#F1F5F9" />
+            <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="10" fill="#2563EB" opacity="0.92" />
+            <text x="${x + barW / 2}" y="${height - 16}" text-anchor="middle" font-size="12" fill="#64748B">${d.label}</text>
+            <text x="${x + barW / 2}" y="${y - 8}" text-anchor="middle" font-size="11" fill="#0F172A">${Math.round(d.value).toLocaleString('ko-KR')}</text>
+          `;
+        }).join('')}
+      </svg>`;
+    }
+
+    function drawDonutChart(containerId, data) {
+      const container = document.getElementById(containerId);
+      if (!data.length || data.every(d => !d.value)) {
+        container.innerHTML = `<div class="empty">카테고리 데이터가 부족합니다.</div>`;
+        return;
+      }
+      const width = container.clientWidth || 600;
+      const height = 240;
+      const cx = 118;
+      const cy = 120;
+      const r = 70;
+      const stroke = 26;
+      const total = data.reduce((s, x) => s + x.value, 0);
+      const palette = ['#2563EB', '#16A34A', '#F59E0B', '#DC2626', '#8B5CF6', '#0EA5E9'];
+      let angle = -Math.PI / 2;
+      const arcs = data.slice(0, 5).map((d, i) => {
+        const slice = (d.value / total) * Math.PI * 2;
+        const start = polar(cx, cy, r, angle);
+        const end = polar(cx, cy, r, angle + slice);
+        const large = slice > Math.PI ? 1 : 0;
+        const path = `M ${start.x} ${start.y} A ${r} ${r} 0 ${large} 1 ${end.x} ${end.y}`;
+        const result = `<path d="${path}" fill="none" stroke="${palette[i % palette.length]}" stroke-width="${stroke}" stroke-linecap="round" />`;
+        angle += slice;
+        return result;
+      }).join('');
+
+      const legend = data.slice(0, 5).map((d, i) => `
+        <div class="list-item" style="padding:8px 0;">
+          <div><span class="dot" style="background:${palette[i % palette.length]}"></span>${escapeHtml(d.label)}</div>
+          <div><strong>${formatCurrency(d.value)}</strong> <span class="muted">(${((d.value / total) * 100).toFixed(1)}%)</span></div>
+        </div>
+      `).join('');
+
+      container.innerHTML = `
+        <div style="display:grid; grid-template-columns: 240px 1fr; gap: 12px; align-items:center; min-height:220px;">
+          <svg viewBox="0 0 ${width < 460 ? 240 : 240} ${height}" width="100%" height="${height}">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#E2E8F0" stroke-width="${stroke}" />
+            ${arcs}
+            <text x="${cx}" y="${cy - 4}" text-anchor="middle" font-size="12" fill="#64748B">예상 소비</text>
+            <text x="${cx}" y="${cy + 20}" text-anchor="middle" font-size="16" font-weight="800" fill="#0F172A">${formatCurrency(total)}</text>
+          </svg>
+          <div class="list">${legend}</div>
+        </div>
+      `;
+    }
+
+    function polar(cx, cy, r, angle) {
+      return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
+    }
+
+    function drawLineChart(containerId, series, options = {}) {
+      const container = document.getElementById(containerId);
+      const width = container.clientWidth || 800;
+      const height = options.height || 300;
+      const pad = { top: 18, right: 16, bottom: 42, left: 64 };
+      const values = series.map(d => d.balance);
+      const min = Math.min(...values, 0);
+      const max = Math.max(...values, state.currentBalance, 1);
+      const range = max - min || 1;
+      const innerW = width - pad.left - pad.right;
+      const innerH = height - pad.top - pad.bottom;
+      const stepX = innerW / Math.max(series.length - 1, 1);
+      const yPos = value => pad.top + innerH - ((value - min) / range) * innerH;
+      const xPos = i => pad.left + i * stepX;
+
+      const path = series.map((d, i) => `${i === 0 ? 'M' : 'L'} ${xPos(i)} ${yPos(d.balance)}`).join(' ');
+      const incomeDots = [];
+      const expenseDots = [];
+      series.forEach((d, i) => {
+        if (d.recurringIncome > 0) incomeDots.push(`<circle cx="${xPos(i)}" cy="${yPos(d.balance)}" r="4.5" fill="#16A34A" />`);
+        if (d.recurringExpense > 0) expenseDots.push(`<circle cx="${xPos(i)}" cy="${yPos(d.balance)}" r="4.5" fill="#DC2626" />`);
+      });
+
+      const yTicks = 4;
+      const tickLines = Array.from({ length: yTicks + 1 }, (_, i) => {
+        const value = min + (range / yTicks) * i;
+        const y = yPos(value);
+        return `
+          <line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" stroke="#E5E7EB" />
+          <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748B">${Math.round(value).toLocaleString('ko-KR')}</text>
+        `;
+      }).join('');
+
+      const xLabels = series.filter((_, i) => i === 0 || i === series.length - 1 || i % 5 === 0).map((d, i) => {
+        const realIndex = i === 0 ? 0 : (i === series.filter((_, idx) => idx === 0 || idx === series.length - 1 || idx % 5 === 0).length - 1 ? series.length - 1 : null);
+        return d;
+      });
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}">
+          <rect width="100%" height="100%" fill="white" />
+          ${tickLines}
+          <path d="${path}" fill="none" stroke="#2563EB" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+          ${incomeDots.join('')}
+          ${expenseDots.join('')}
+          ${series.map((d, i) => i % 5 === 0 || i === series.length - 1 ? `<text x="${xPos(i)}" y="${height - 16}" text-anchor="middle" font-size="11" fill="#64748B">${formatShortDate(parseLocalDate(d.date))}</text>` : '').join('')}
+        </svg>
+      `;
+    }
+
+    function editExpense(id) {
+      const item = state.expenses.find(x => x.id === id);
+      if (!item) return;
+      const form = document.getElementById('expenseForm');
+      form.id.value = item.id;
+      form.date.value = item.date;
+      form.amount.value = item.amount;
+      form.category.value = item.category;
+      form.type.value = item.type;
+      form.memo.value = item.memo || '';
+      showPage('expenses');
+    }
+
+    function deleteExpense(id) {
+      if (!confirm('이 소비내역을 삭제할까요?')) return;
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    function editIncome(id) {
+      const item = state.recurringIncomes.find(x => x.id === id);
+      if (!item) return;
+      const form = document.getElementById('incomeForm');
+      form.id.value = item.id;
+      form.name.value = item.name;
+      form.amount.value = item.amount;
+      form.cycle.value = item.cycle;
+      renderPaymentField('incomePaymentField', item.cycle, item.paymentDay, 'paymentDay');
+      if (item.cycle !== 'yearly') form.paymentDay.value = item.paymentDay;
+      showPage('income');
+    }
+
+    function deleteIncome(id) {
+      if (!confirm('이 정기수입을 삭제할까요?')) return;
+      state.recurringIncomes = state.recurringIncomes.filter(x => x.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    function editRecurringExpense(id) {
+      const item = state.recurringExpenses.find(x => x.id === id);
+      if (!item) return;
+      const form = document.getElementById('recurringExpenseForm');
+      form.id.value = item.id;
+      form.name.value = item.name;
+      form.amount.value = item.amount;
+      form.cycle.value = item.cycle;
+      renderPaymentField('recurringPaymentField', item.cycle, item.paymentDay, 'paymentDay');
+      if (item.cycle !== 'yearly') form.paymentDay.value = item.paymentDay;
+      form.category.value = item.category;
+      showPage('recurring-expenses');
+    }
+
+    function deleteRecurringExpense(id) {
+      if (!confirm('이 정기지출을 삭제할까요?')) return;
+      state.recurringExpenses = state.recurringExpenses.filter(x => x.id !== id);
+      saveState();
+      renderApp();
+    }
+
+    function deleteCategory(name) {
+      if (!confirm('이 카테고리를 삭제할까요? 기존 항목은 기타로 이동합니다.')) return;
+      state.customCategories = state.customCategories.filter(c => c !== name);
+      state.expenses = state.expenses.map(item => item.category === name ? { ...item, category: '기타' } : item);
+      state.recurringExpenses = state.recurringExpenses.map(item => item.category === name ? { ...item, category: '기타' } : item);
+      saveState();
+      renderApp();
+    }
+
+    function bindForms() {
+      document.getElementById('expenseForm').onsubmit = (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const payload = {
+          id: form.id.value || uid('exp'),
+          date: form.date.value,
+          amount: Math.round(Number(form.amount.value || 0)),
+          category: form.category.value,
+          type: form.type.value,
+          memo: form.memo.value.trim(),
+        };
+        if (!payload.date || payload.amount < 0) return;
+        const idx = state.expenses.findIndex(x => x.id === payload.id);
+        if (idx >= 0) state.expenses[idx] = payload; else state.expenses.push(payload);
+        state.expenses.sort((a, b) => a.date.localeCompare(b.date));
+        form.reset();
+        form.id.value = '';
+        form.type.value = 'regular';
+        form.date.value = formatDate(new Date());
+        saveState();
+        renderApp();
+      };
+
+      document.getElementById('incomeForm').onsubmit = (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const cycle = form.cycle.value;
+        const payload = {
+          id: form.id.value || uid('inc'),
+          name: form.name.value.trim(),
+          amount: Math.round(Number(form.amount.value || 0)),
+          cycle,
+          paymentDay: normalizePaymentDay(form, cycle),
+        };
+        if (!payload.name) return;
+        const idx = state.recurringIncomes.findIndex(x => x.id === payload.id);
+        if (idx >= 0) state.recurringIncomes[idx] = payload; else state.recurringIncomes.push(payload);
+        resetIncomeForm();
+        saveState();
+        renderApp();
+      };
+
+      document.getElementById('recurringExpenseForm').onsubmit = (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const cycle = form.cycle.value;
+        const payload = {
+          id: form.id.value || uid('rex'),
+          name: form.name.value.trim(),
+          amount: Math.round(Number(form.amount.value || 0)),
+          cycle,
+          paymentDay: normalizePaymentDay(form, cycle),
+          category: form.category.value,
+        };
+        if (!payload.name) return;
+        const idx = state.recurringExpenses.findIndex(x => x.id === payload.id);
+        if (idx >= 0) state.recurringExpenses[idx] = payload; else state.recurringExpenses.push(payload);
+        resetRecurringExpenseForm();
+        saveState();
+        renderApp();
+      };
+
+      document.getElementById('settingsForm').onsubmit = (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        state.currentBalance = Math.round(Number(form.currentBalance.value || 0));
+        state.lowBalanceThreshold = Math.round(Number(form.lowBalanceThreshold.value || 0));
+        saveState();
+        renderApp();
+        alert('설정을 저장했습니다.');
+      };
+
+      document.getElementById('categoryForm').onsubmit = (e) => {
+        e.preventDefault();
+        const name = e.currentTarget.categoryName.value.trim();
+        if (!name) return;
+        if (allCategories().includes(name)) {
+          alert('이미 존재하는 카테고리입니다.');
+          return;
+        }
+        state.customCategories.push(name);
+        e.currentTarget.reset();
+        saveState();
+        renderApp();
+      };
+
+      document.getElementById('expenseSort').onchange = renderExpensesPage;
+      document.getElementById('resetExpenseFormBtn').onclick = resetExpenseForm;
+      document.getElementById('resetIncomeFormBtn').onclick = resetIncomeForm;
+      document.getElementById('resetRecurringExpenseFormBtn').onclick = resetRecurringExpenseForm;
+      document.getElementById('incomeCycle').onchange = (e) => renderPaymentField('incomePaymentField', e.target.value, e.target.value === 'weekly' ? '1' : e.target.value === 'yearly' ? '01-01' : '25');
+      document.getElementById('recurringCycle').onchange = (e) => renderPaymentField('recurringPaymentField', e.target.value, e.target.value === 'weekly' ? '1' : e.target.value === 'yearly' ? '01-01' : '10');
+
+      document.getElementById('runPredictionBtn').onclick = savePredictionSnapshot;
+      document.getElementById('seedDemoBtn').onclick = () => { Object.assign(state, withDefaults(makeDemoState())); saveState(); renderApp(); };
+      document.getElementById('clearDemoBtn').onclick = clearDemoOnly;
+      document.getElementById('settingsSeedDemoBtn').onclick = (e) => { e.preventDefault(); Object.assign(state, withDefaults(makeDemoState())); saveState(); renderApp(); };
+      document.getElementById('settingsClearAllBtn').onclick = (e) => { e.preventDefault(); clearAllData(); };
+    }
+
+    function resetExpenseForm() {
+      const form = document.getElementById('expenseForm');
+      form.reset();
+      form.id.value = '';
+      form.date.value = formatDate(new Date());
+      form.type.value = 'regular';
+      form.category.value = allCategories()[0];
+    }
+
+    function resetIncomeForm() {
+      const form = document.getElementById('incomeForm');
+      form.reset();
+      form.id.value = '';
+      form.cycle.value = 'monthly';
+      renderPaymentField('incomePaymentField', 'monthly', '25', 'paymentDay');
+    }
+
+    function resetRecurringExpenseForm() {
+      const form = document.getElementById('recurringExpenseForm');
+      form.reset();
+      form.id.value = '';
+      form.cycle.value = 'monthly';
+      renderPaymentField('recurringPaymentField', 'monthly', '10', 'paymentDay');
+      form.category.value = allCategories()[0];
+    }
+
+    function clearDemoOnly() {
+      if (!confirm('데모 데이터를 삭제할까요? 직접 입력한 데이터도 모두 비워집니다.')) return;
+      state.expenses = [];
+      state.recurringIncomes = [];
+      state.recurringExpenses = [];
+      state.predictionHistory = [];
+      saveState();
+      renderApp();
+    }
+
+    function clearAllData() {
+      if (!confirm('전체 데이터를 삭제할까요? 이 작업은 되돌릴 수 없습니다.')) return;
+      Object.assign(state, withDefaults({
+        currentBalance: 0,
+        lowBalanceThreshold: 300000,
+        expenses: [],
+        recurringIncomes: [],
+        recurringExpenses: [],
+        customCategories: [],
+        predictionHistory: [],
+      }));
+      saveState();
+      renderApp();
+    }
+
+    function renderApp() {
+      renderNav();
+      renderCategorySelects();
+      renderDashboard();
+      renderExpensesPage();
+      renderIncomePage();
+      renderRecurringExpensesPage();
+      renderPredictionPage();
+      renderFutureBalancePage();
+      renderSettings();
+      if (!document.getElementById('expenseForm').date.value) resetExpenseForm();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function escapeJs(str) {
+      return String(str ?? '').replace(/'/g, "\\'");
+    }
+
+    function makeDemoState() {
+      const today = startOfDay(new Date());
+      const categories = ['식비', '카페', '교통', '쇼핑', '생활', '여가'];
+      const dailyEntries = [];
+      const basePattern = [22000, 18000, 17000, 24000, 39000, 56000, 43000];
+      for (let i = 13; i >= 0; i--) {
+        const date = addDays(today, -i);
+        const day = date.getDay();
+        const base = basePattern[day];
+        const transactions = day === 5 || day === 6 ? 2 : 1;
+        for (let t = 0; t < transactions; t++) {
+          const amount = Math.max(5000, Math.round((base / transactions) + ((i + t) % 5 - 2) * 2300));
+          dailyEntries.push({
+            id: uid('exp'),
+            date: formatDate(date),
+            amount,
+            category: categories[(i + t) % categories.length],
+            type: 'regular',
+            memo: t === 0 ? '데모 소비' : '추가 소비',
+          });
+        }
+      }
+      dailyEntries.push({ id: uid('exp'), date: formatDate(addDays(today, -6)), amount: 1200000, category: '쇼핑', type: 'one-off', memo: '노트북 구매(일회성)' });
+      dailyEntries.push({ id: uid('exp'), date: formatDate(addDays(today, -2)), amount: 18000, category: '카페', type: 'regular', memo: '친구와 커피' });
+
+      return {
+        currentBalance: 1500000,
+        lowBalanceThreshold: 300000,
+        expenses: dailyEntries,
+        recurringIncomes: [
+          { id: uid('inc'), name: '월급', amount: 2500000, cycle: 'monthly', paymentDay: '25' },
+        ],
+        recurringExpenses: [
+          { id: uid('rex'), name: 'Netflix', amount: 17000, cycle: 'monthly', paymentDay: '10', category: '여가' },
+          { id: uid('rex'), name: '통신비', amount: 55000, cycle: 'monthly', paymentDay: '15', category: '생활' },
+          { id: uid('rex'), name: '유튜브 프리미엄', amount: 14900, cycle: 'monthly', paymentDay: '20', category: '여가' },
+        ],
+        customCategories: [],
+        predictionHistory: [],
+      };
+    }
+
+    renderPaymentField('incomePaymentField', 'monthly', '25', 'paymentDay');
+    renderPaymentField('recurringPaymentField', 'monthly', '10', 'paymentDay');
+    bindForms();
+    renderApp();
+  </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/v4513226cdae34746b4dedf0b4dfa099e1781791509496" integrity="sha512-ZE9pZaUXND66v380QUtch/5sE9tPFh2zg45pR2PB0CVkCtOREv2AJKkSidISWkysEuQ0EH8faUU5du78bx87UQ==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79"}' crossorigin="anonymous"></script>
+</body>
+</html>
